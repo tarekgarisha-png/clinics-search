@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="البحث في بيانات المنشآت الصحية">
+<title>البحث في المنشآت الصحية</title>
+</head>
+<body>
+<div id="csv-app" dir="rtl">
+  <div id="csv-hero">
+    <h2 id="csv-title">🔍 ابحث عما تريد</h2>
+    <div id="csv-search-wrapper">
+      <button id="csv-search-btn" title="بحث" aria-label="بحث">
+        <svg class="csv-search-btn-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2.2"/>
+          <path d="M20 20L16.5 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <span class="csv-search-btn-label">بحث</span>
+      </button>
+      <button type="button" id="csv-voice-btn" title="بحث صوتي" aria-label="بحث صوتي" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="2"/>
+          <path d="M5 11a7 7 0 0 0 14 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M12 18v3M8 21h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <span id="csv-clear-btn" title="مسح" role="button" tabindex="0" aria-label="مسح البحث">✕</span>
+      <input type="text" id="csv-search" placeholder="اكتب اسم المنشأة أو العنوان أو المحافظة..." autocomplete="off" aria-label="بحث عن منشأة صحية بالاسم أو العنوان أو المحافظة" />
+      <span id="csv-search-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2.2"/>
+          <path d="M20 20L16.5 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </span>
+    </div>
+
+    <div id="csv-type-chips" role="group" aria-label="تصفية حسب نوع المنشأة">
+      <button class="csv-chip" data-type="مستشفى" aria-label="تصفية: مستشفى" aria-pressed="false">🏥 مستشفى</button>
+      <button class="csv-chip" data-type="معمل تحاليل (خاص)" aria-label="تصفية: معمل تحاليل خاص" aria-pressed="false">🧪 معمل تحاليل (خاص)</button>
+      <button class="csv-chip" data-type="مركز تخصصي" aria-label="تصفية: مركز تخصصي" aria-pressed="false">🩺 مركز تخصصي</button>
+      <button class="csv-chip" data-type="عيادة خاصة" aria-label="تصفية: عيادة خاصة" aria-pressed="false">⚕️ عيادة خاصة</button>
+      <button class="csv-chip" data-type="دار النقاهة" aria-label="تصفية: دار النقاهة" aria-pressed="false">🛏️ دار النقاهة</button>
+    </div>
+
+    <button type="button" id="csv-reset-btn">↺ إعادة ضبط البحث</button>
+
+  </div>
+
+  <div id="csv-status"></div>
+  <div id="csv-cards"></div>
+  <div id="csv-pagination"></div>
+</div>
+
+<style>
+  #csv-app {
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 12px;
+    box-sizing: border-box;
+    width: 100%;
+  }
+  #csv-app *, #csv-app *::before, #csv-app *::after { box-sizing: border-box; }
+
+  /* Visible keyboard focus ring — some browsers suppress the default
+     outline on custom-styled buttons/inputs, so we restore a clear one
+     for keyboard users without adding a ring on mouse/touch clicks. */
+  #csv-app :focus-visible {
+    outline: 3px solid #667eea;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  #csv-search:focus-visible {
+    outline: none; /* wrapper already shows a focus state via box-shadow */
+  }
+  #csv-search-wrapper:focus-within {
+    outline: 3px solid rgba(255,255,255,0.9);
+    outline-offset: 3px;
+  }
+
+  #csv-hero {
+    text-align: center;
+    padding: 36px 20px 28px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 16px;
+    margin-bottom: 24px;
+  }
+  #csv-title { color: #fff; font-size: 24px; font-weight: 700; margin: 0 0 20px; text-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+
+  #csv-search-wrapper {
+    position: relative;
+    max-width: 520px;
+    margin: 0 auto 14px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    background: #fff;
+    border-radius: 24px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  #csv-search-wrapper:focus-within { box-shadow: 0 8px 28px rgba(255,255,255,0.4); }
+
+  #csv-reset-btn {
+    display: inline-block;
+    margin: 8px auto 12px;
+    border: 1px solid rgba(255,255,255,0.65);
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    border-radius: 50px;
+    padding: 8px 15px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  #csv-reset-btn:hover { background: #fff; color: #764ba2; }
+
+  #csv-voice-btn { border: none; background: #f3f0f8; color: #764ba2; width: 42px; height: 42px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: 0 0 42px; transition: transform .15s ease, background .2s ease, color .2s ease, box-shadow .2s ease; }
+  #csv-voice-btn svg { width: 21px; height: 21px; }
+  #csv-voice-btn:hover { background: #e6def2; transform: translateY(-1px); }
+  #csv-voice-btn.listening { background: #e74c3c; color: #fff; box-shadow: 0 0 0 5px rgba(231,76,60,.16); animation: csvVoicePulse 1.2s infinite; }
+  @keyframes csvVoicePulse { 0%,100% { box-shadow: 0 0 0 4px rgba(231,76,60,.12); } 50% { box-shadow: 0 0 0 9px rgba(231,76,60,.04); } }
+
+  #csv-search-icon { display: flex; align-items: center; padding: 0 10px; color: #764ba2; flex-shrink: 0; }
+  #csv-search-icon svg { width: 20px; height: 20px; }
+  .csv-specialty-note { margin-top: 8px; padding-top: 7px; border-top: 1px dashed #ddd; color: #8a8a8a; font-size: 11px; line-height: 1.6; text-align: right; }
+  #csv-search {
+    flex: 1 1 140px;
+    min-width: 0;
+    border: none;
+    outline: none;
+    padding: 12px 6px;
+    font-size: 16px; /* 16px avoids iOS zoom-on-focus */
+    border-radius: 24px;
+    background: transparent;
+    text-align: right;
+  }
+  #csv-clear-btn { display: none; cursor: pointer; color: #999; font-size: 20px; padding: 8px 8px; flex-shrink: 0; transition: color 0.2s; }
+  #csv-clear-btn:hover { color: #e74c3c; }
+  #csv-clear-btn.visible { display: block; }
+
+  #csv-search-btn {
+    border: none;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+    font-weight: 700;
+    font-size: 15px;
+    padding: 12px 18px;
+    border-radius: 24px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity 0.2s, transform 0.15s;
+    min-height: 44px; /* touch target */
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #csv-search-btn:hover { opacity: 0.9; }
+  #csv-search-btn:active { transform: scale(0.96); }
+  .csv-search-btn-icon { width: 16px; height: 16px; flex-shrink: 0; }
+
+  #csv-search-wrapper::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 26px;
+    padding: 3px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.9), rgba(255,255,255,0.2));
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0.6;
+  }
+
+  #csv-type-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 14px; }
+  .csv-chip {
+    border: 2px solid rgba(255,255,255,0.7);
+    background: rgba(255,255,255,0.15);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 16px;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.2s;
+    min-height: 40px;
+  }
+  .csv-chip:hover { background: rgba(255,255,255,0.3); }
+  .csv-chip.active { background: #fff; color: #764ba2; border-color: #fff; }
+
+  #csv-status { text-align: center; color: #666; margin-bottom: 18px; font-size: 15px; font-weight: 600; min-height: 20px; padding: 0 8px; }
+
+  #csv-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+
+  .csv-card {
+    background: #fff;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.1);
+    border: 1px solid #eee;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    animation: fadeIn 0.4s ease;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  /* card-body grows to absorb leftover space so the actions/copy blocks
+     below it line up at the same height across every card in a row,
+     regardless of how many specialty pills or fields each card has */
+  .csv-card-body { flex: 1 1 auto; }
+  .csv-card:hover { transform: translateY(-6px); box-shadow: 0 14px 30px rgba(0,0,0,0.18); }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  .csv-card { position: relative; }
+  .csv-rank-badge {
+    position: absolute;
+    top: -10px;
+    inset-inline-start: -10px;
+    z-index: 2;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(118,75,162,0.45);
+    border: 2px solid #fff;
+  }
+  .csv-rank-badge.top1 { background: linear-gradient(135deg, #ffd54f 0%, #ff9800 100%); box-shadow: 0 4px 10px rgba(255,152,0,0.5); }
+  .csv-rank-badge.top2 { background: linear-gradient(135deg, #cfd8dc 0%, #90a4ae 100%); box-shadow: 0 4px 10px rgba(120,130,140,0.5); }
+  .csv-rank-badge.top3 { background: linear-gradient(135deg, #d7a06e 0%, #a56a3a 100%); box-shadow: 0 4px 10px rgba(165,106,58,0.5); }
+
+  .csv-type-badge { text-align: center; padding: 8px 10px 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.3px; }
+  .csv-type-hospital { background: #ffe1e1; color: #c0392b; }
+  .csv-type-lab { background: #e1f0ff; color: #1f618d; }
+  .csv-type-center { background: #e8f8f0; color: #1e8449; }
+  .csv-type-privateclinic { background: #fff4e0; color: #b9770e; }
+  .csv-type-nursing { background: #f3e9ff; color: #7d3c98; }
+  .csv-type-default { background: #f0eaff; color: #6c3fc5; }
+
+  .csv-card-name {
+    text-align: center;
+    padding: 14px 16px 16px;
+    border-bottom: 1px solid #f2f2f2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .csv-card-name-icon { font-size: 20px; flex-shrink: 0; }
+  .csv-card-name-text {
+    font-size: 19px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    line-height: 1.4;
+    word-break: break-word;
+  }
+  .csv-card-body { padding: 14px 18px 8px; }
+  .csv-card-field { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f2f2f2; align-items: flex-start; }
+  .csv-card-field:last-child { border-bottom: none; }
+  .csv-field-icon { font-size: 18px; margin-top: 1px; flex-shrink: 0; }
+  .csv-field-text { flex: 1; min-width: 0; }
+  .csv-card-label { display: block; font-weight: 700; color: #764ba2; font-size: 13px; margin-bottom: 3px; }
+  .csv-card-value { font-size: 16px; color: #222; line-height: 1.5; font-weight: 500; word-break: break-word; }
+
+  /* ---------- Specialty / degree / date block ---------- */
+  .csv-card-specialty-block {
+    padding: 14px 18px 16px;
+    text-align: center;
+    border-bottom: 1px solid #f2f2f2;
+    margin-bottom: 4px;
+    background: linear-gradient(180deg, #faf7ff 0%, #ffffff 100%);
+  }
+  .csv-card-specialty-block .csv-card-label {
+    color: #764ba2;
+    font-size: 12px;
+    font-weight: 800;
+    display: block;
+    margin-bottom: 10px;
+    letter-spacing: 0.3px;
+  }
+  .csv-specialty-list { display: flex; flex-direction: column; gap: 8px; }
+  .csv-specialty-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: linear-gradient(135deg, #f3edff 0%, #eef4ff 100%);
+    border: 1px solid #e3d6ff;
+    border-radius: 12px;
+    padding: 9px 12px;
+    flex-wrap: wrap;
+    text-align: right;
+    animation: fadeIn 0.35s ease;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .csv-specialty-pill:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(118,75,162,0.18); }
+  /* Raw/unparsed specialty entries don't have a name+degree+date shape to
+     lay out in a row, so they get a plain block treatment instead —
+     avoids long unparsed text being squeezed awkwardly into the flex-row
+     pill format designed for short structured entries. */
+  .csv-specialty-pill-wide { display: block; text-align: right; }
+  .csv-specialty-pill-wide .csv-specialty-fallback { display: block; }
+  .csv-specialty-name-wrap { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 100px; }
+  .csv-specialty-icon { font-size: 15px; flex-shrink: 0; }
+  .csv-specialty-name {
+    font-size: 14.5px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-align: right;
+  }
+  .csv-specialty-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .csv-degree-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 50px;
+    white-space: nowrap;
+  }
+  .csv-degree-consultant { background: #ffe9d6; color: #a8570e; }
+  .csv-degree-specialist { background: #dcf5e6; color: #1e8449; }
+  .csv-degree-assistant { background: #e3edff; color: #2a5db0; }
+  .csv-degree-default { background: #f0eaff; color: #6c3fc5; }
+  .csv-date-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #888;
+    background: #f4f4f6;
+    padding: 4px 9px;
+    border-radius: 50px;
+    white-space: nowrap;
+  }
+  .csv-specialty-fallback { font-size: 14px; font-weight: 500; color: #444; line-height: 1.5; }
+
+  .csv-specialty-toggle {
+    display: inline-block;
+    margin-top: 10px;
+    border: none;
+    background: #ede4fb;
+    color: #764ba2;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 7px 14px;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .csv-specialty-toggle:hover { background: #dcccf5; }
+  .csv-specialty-hidden { display: none; }
+
+  .csv-suggest-icon {
+    position: absolute;
+    top: 10px;
+    inset-inline-end: 10px;
+    z-index: 2;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #faf7ff;
+    border: 2px solid #b9a3e0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    text-decoration: none;
+    box-shadow: 0 3px 8px rgba(118,75,162,0.25);
+    transition: transform 0.15s ease, background 0.2s, border-color 0.2s;
+  }
+  .csv-suggest-icon:hover { transform: translateY(-2px) scale(1.06); background: #f0e6ff; border-color: #764ba2; }
+
+  .csv-card-actions { padding: 4px 18px 16px; display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; }
+  .csv-map-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 1 1 130px;
+    padding: 13px 10px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: opacity 0.2s;
+    min-height: 44px;
+    text-align: center;
+  }
+  .csv-map-btn:hover { opacity: 0.88; }
+  .csv-map-btn-secondary { background: linear-gradient(135deg, #43a047 0%, #2e7d32 100%); }
+
+  #csv-pagination { display: flex; justify-content: center; gap: 8px; align-items: center; margin-bottom: 30px; flex-wrap: wrap; }
+  #csv-pagination button {
+    padding: 11px 16px;
+    border: none;
+    background: #f0f0f0;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+    line-height: 1;
+    min-height: 44px;
+    min-width: 44px;
+  }
+  #csv-pagination button:hover:not(:disabled) { background: #764ba2; color: #fff; }
+  #csv-pagination button.active { background: #667eea; color: #fff; }
+  #csv-pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .csv-placeholder, .csv-no-results { text-align: center; padding: 50px 16px; color: #999; font-size: 17px; font-weight: 600; grid-column: 1 / -1; }
+  .csv-suggestions { margin-top: 18px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; }
+  .csv-suggestions-label { font-size: 14px; color: #764ba2; font-weight: 700; margin-inline-end: 4px; }
+  .csv-suggestion-btn {
+    border: 2px solid #764ba2;
+    background: #fff;
+    color: #764ba2;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.2s;
+    min-height: 40px;
+  }
+  .csv-suggestion-btn:hover { background: #764ba2; color: #fff; }
+  .csv-copy-wrap { padding: 0 18px 16px; }
+  .csv-copy-btn {
+    width: 100%;
+    padding: 11px;
+    border: 2px dashed #ccc;
+    background: transparent;
+    border-radius: 10px;
+    color: #666;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    min-height: 44px;
+  }
+  .csv-copy-btn:hover { border-color: #764ba2; color: #764ba2; }
+  .csv-error-box { text-align: center; padding: 50px 16px; grid-column: 1 / -1; color: #c0392b; }
+  .csv-retry-btn { margin-top: 14px; padding: 12px 24px; border: none; border-radius: 8px; background: #764ba2; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; min-height: 44px; }
+
+  .csv-skeleton { background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,0.06); border: 1px solid #eee; padding: 20px; }
+  .csv-skeleton-line { height: 14px; border-radius: 6px; background: linear-gradient(90deg, #eee 25%, #f5f5f5 50%, #eee 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; margin-bottom: 12px; }
+  .csv-skeleton-line.short { width: 50%; margin: 0 auto 16px; }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  /* ---------- Wide cards: two-column field layout ---------- */
+  @media (min-width: 640px) {
+    .csv-card-body {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 16px;
+    }
+    .csv-card-field { grid-column: span 1; }
+    /* a field with a long value (address, specialty leftovers) spans both
+       columns so long text doesn't get squeezed into a half-width cell */
+    .csv-card-field.csv-field-wide { grid-column: 1 / -1; }
+  }
+
+  /* ---------- Tablet ---------- */
+  @media (max-width: 768px) {
+    #csv-hero { padding: 28px 14px 22px; border-radius: 14px; }
+    #csv-title { font-size: 21px; margin-bottom: 16px; }
+    #csv-cards { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  }
+
+  /* ---------- Phone ---------- */
+  @media (max-width: 480px) {
+    #csv-app { padding: 0 8px; }
+    #csv-hero { padding: 22px 10px 18px; border-radius: 12px; margin-bottom: 16px; }
+    #csv-title { font-size: 19px; margin-bottom: 14px; }
+
+    #csv-search-wrapper { border-radius: 18px; padding: 8px; }
+    #csv-search { flex: 1 1 100%; order: 1; padding: 10px 4px; text-align: right; }
+    #csv-search-icon { display: none; }
+    #csv-search-btn { order: 2; flex: 1 1 auto; padding: 12px 14px; }
+    #csv-clear-btn { order: 3; }
+
+    #csv-type-chips { gap: 6px; }
+    .csv-chip { font-size: 12px; padding: 8px 12px; }
+
+    #csv-cards { grid-template-columns: 1fr; gap: 14px; }
+
+    .csv-card-name-text { font-size: 18px; }
+    .csv-card-value { font-size: 15px; }
+    .csv-card-actions { flex-direction: column; }
+    .csv-map-btn { flex: 1 1 auto; width: 100%; }
+
+    #csv-pagination { gap: 6px; }
+    #csv-pagination button { padding: 10px 12px; font-size: 14px; }
+
+    .csv-specialty-pill { justify-content: flex-start; }
+    .csv-specialty-meta { justify-content: flex-start; }
+  }
+
+  /* ---------- Very small phones ---------- */
+  @media (max-width: 340px) {
+    #csv-title { font-size: 17px; }
+    .csv-card-name-text { font-size: 16px; }
+    .csv-search-btn-label { display: none; }
+    #csv-search-btn { padding: 12px 14px; }
+  }
+</style>
+
+<script>
+(function() {
+  var csvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRfMbeDhYMHzMM1RtL7ikMzqYz9xl197b7mUTqxx_N1Qnr_h8X4MjhpjNihx0BrxA/pub?output=csv";
+  // Fill these in from the pre-filled Google Form link (Step 1 above):
+  // form ID is the long token after /forms/d/e/ and before /viewform;
+  // entry IDs are the numbers after "entry." for each field.
+  var SPECIALTY_FORM_ID = "1FAIpQLSdF-YlXjDoEBFu_3CSu8xLdsLQhrhK26qBVcshMWm6ZWjI1Fw";
+  var SPECIALTY_FORM_ENTRY_NAME = "entry.1813575908";
+  var SPECIALTY_FORM_ENTRY_ADDRESS = "entry.697198390";
+  var SPECIALTY_FORM_ENTRY_SPECIALTY = "entry.496569223";
+  var CACHE_KEY = "csv_app_cache_v2";
+  var CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes — balances freshness vs re-fetching
+  var COL_TYPE = "التصنيف";
+  var COL_NAME = "الاسم";
+  var COL_ADDRESS = "العنوان";
+  var COL_GOVERNORATE = "المحافظة";
+  var COL_SPECIALTY = "التخصصات والدرجات وتواريخ التسجيل";
+  // "م" is a row-number helper column, and the matching bookkeeping columns
+  // (doctor id / match status) are internal QA fields — none of these are
+  // useful to someone browsing clinics, so keep all three out of the cards
+  // and out of search.
+  var HIDDEN_COLUMNS = ["م", "رقم الطبيب المطابق", "حالة المطابقة"];
+  // Columns that should only render on a card when they actually have a
+  // non-empty value for that row (e.g. not every facility has a قرية/مركز,
+  // and not every doctor was matched to a specialty record).
+  var OPTIONAL_COLUMNS = ["القرية", "المركز", COL_SPECIALTY];
+  var fieldIcons = { "العنوان": "📍", "المحافظة": "🗺️", "القرية": "🏘️", "المركز": "📌" };
+  fieldIcons[COL_SPECIALTY] = "🩺";
+  var defaultIcon = "▪️";
+
+  var TYPE_ORDER = ["مستشفى", "معمل تحاليل (خاص)", "مركز تخصصي", "عيادة خاصة", "دار النقاهة"];
+
+  // Icons per broad specialty keyword — falls back to a generic stethoscope
+  // when nothing matches, so every pill still gets *something* relevant.
+  var SPECIALTY_ICON_RULES = [
+    [/عيون/, "👁️"],
+    [/قلب|أوعية دموية/, "❤️"],
+    [/نساء|توليد/, "🤰"],
+    [/اطفال|أطفال/, "🧒"],
+    [/جراحة العظام|عظام/, "🦴"],
+    [/جلدية|تناسلية/, "🧴"],
+    [/اشعة|أشعة/, "📷"],
+    [/اسنان|أسنان/, "🦷"],
+    [/نفسي|نفسية/, "🧠"],
+    [/باطنة|باطنية/, "🩺"],
+    [/جراحة/, "🔪"],
+    [/مسالك بولية/, "💧"],
+    [/انف واذن وحنجرة|أنف وأذن وحنجرة/, "👂"],
+    [/تخدير/, "💉"],
+    [/رعاية مركزة|حالات حرجة/, "🚨"],
+    [/اسرة|أسرة/, "👨‍👩‍👧"],
+    [/صدرية|تدرن|صدر/, "🫁"],
+    [/كلى/, "🫘"],
+    [/مخ واعصاب|أعصاب/, "🧠"],
+    [/اورام|أورام/, "🎗️"]
+  ];
+  function specialtyIcon(name) {
+    for (var i = 0; i < SPECIALTY_ICON_RULES.length; i++) {
+      if (SPECIALTY_ICON_RULES[i][0].test(name)) return SPECIALTY_ICON_RULES[i][1];
+    }
+    return "🩺";
+  }
+
+  function degreeTagClass(degree) {
+    var d = (degree || "").trim();
+    if (/استشاري/.test(d)) return "csv-degree-consultant";
+    if (/أخصائي مساعد|اخصائي مساعد/.test(d)) return "csv-degree-assistant";
+    if (/أخصائي|اخصائي/.test(d)) return "csv-degree-specialist";
+    return "csv-degree-default";
+  }
+  function degreeIcon(degree) {
+    var d = (degree || "").trim();
+    if (/استشاري/.test(d)) return "⭐";
+    if (/أخصائي مساعد|اخصائي مساعد/.test(d)) return "🔹";
+    if (/أخصائي|اخصائي/.test(d)) return "🎓";
+    return "🏅";
+  }
+
+  // Parses "التخصص - الدرجة (التاريخ)" style entries — tolerant of the
+  // "||" doctor separator and Arabic-comma-separated multiple entries per
+  // doctor that show up in this dataset. Falls back to showing the raw
+  // text untouched when it doesn't match the expected shape, so nothing
+  // is ever silently dropped.
+  function parseSpecialtyEntries(raw) {
+    if (!raw || !raw.trim()) return [];
+    var entries = [];
+    var docSegments = raw.split("||");
+    docSegments.forEach(function(seg) {
+      var parts = seg.split(/[،,]/);
+      parts.forEach(function(part) {
+        part = part.trim();
+        if (!part) return;
+        // strip an optional leading "رقم NNNN:" doctor-id prefix
+        part = part.replace(/^رقم\s*\d+\s*:\s*/, "");
+        var m = part.match(/^(.+?)\s*-\s*(.+?)\s*\(([^()]+)\)\s*$/);
+        if (m) {
+          entries.push({ name: m[1].trim(), degree: m[2].trim(), date: m[3].trim() });
+        } else {
+          entries.push({ name: part, degree: "", date: "", raw: true });
+        }
+      });
+    });
+    return entries;
+  }
+
+  function specialtyFormUrl(facilityName, address) {
+    var base = "https://docs.google.com/forms/d/e/" + SPECIALTY_FORM_ID + "/viewform";
+    var params = [
+      "usp=pp_url",
+      SPECIALTY_FORM_ENTRY_NAME + "=" + encodeURIComponent(facilityName || ""),
+      SPECIALTY_FORM_ENTRY_ADDRESS + "=" + encodeURIComponent(address || "")
+    ];
+    return base + "?" + params.join("&");
+  }
+
+  function classify(rawType) {
+    var t = (rawType || "").trim();
+    if (t.indexOf("مستشفى") !== -1) return 0;
+    if (t.indexOf("معمل") !== -1) return 1;
+    if (t.indexOf("مركز") !== -1) return 2;
+    if (t.indexOf("عيادة") !== -1) return 3;
+    if (t.indexOf("نقاهة") !== -1) return 4;
+    return 5;
+  }
+
+  function typeBadgeClass(rawType) {
+    switch (classify(rawType)) {
+      case 0: return "csv-type-hospital";
+      case 1: return "csv-type-lab";
+      case 2: return "csv-type-center";
+      case 3: return "csv-type-privateclinic";
+      case 4: return "csv-type-nursing";
+      default: return "csv-type-default";
+    }
+  }
+
+  function matchesActiveType(rawType) {
+    if (!activeTypeChip) return true;
+    return classify(rawType) === classify(activeTypeChip);
+  }
+
+  function normalizeArabic(str) {
+    if (!str) return "";
+    var s = String(str);
+    s = s.replace(/[\u064B-\u0652\u0670\u0640]/g, "");
+    s = s.replace(/[\u0622\u0623\u0625\u0671]/g, "\u0627");
+    s = s.replace(/[\u0649\u06CC]/g, "\u064A");
+    s = s.replace(/\u0629/g, "\u0647");
+    s = s.replace(/[\u0624\u0626]/g, "\u0621");
+    s = s.replace(/[\u0660-\u0669]/g, function(d) { return String(d.charCodeAt(0) - 0x0660); });
+    s = s.replace(/[\u06F0-\u06F9]/g, function(d) { return String(d.charCodeAt(0) - 0x06F0); });
+    s = s.toLowerCase();
+    s = s.replace(/\s+/g, "");
+    s = s.replace(/[.,\-_\/\\()"'’،؛:+]/g, "");
+    return s;
+  }
+
+  function normalizeArabicKeepSpaces(str) {
+    if (!str) return "";
+    var s = String(str);
+    s = s.replace(/[\u064B-\u0652\u0670\u0640]/g, "");
+    s = s.replace(/[\u0622\u0623\u0625\u0671]/g, "\u0627");
+    s = s.replace(/[\u0649\u06CC]/g, "\u064A");
+    s = s.replace(/\u0629/g, "\u0647");
+    s = s.replace(/[\u0624\u0626]/g, "\u0621");
+    s = s.replace(/[\u0660-\u0669]/g, function(d) { return String(d.charCodeAt(0) - 0x0660); });
+    s = s.replace(/[\u06F0-\u06F9]/g, function(d) { return String(d.charCodeAt(0) - 0x06F0); });
+    s = s.toLowerCase();
+    s = s.replace(/[.,\-_\/\\()"'’،؛:+]/g, "");
+    s = s.replace(/\s+/g, " ").trim();
+    return s;
+  }
+
+  function tokenize(str) {
+    var norm = normalizeArabicKeepSpaces(str);
+    if (!norm) return [];
+    return norm.split(" ").filter(function(w) { return w.length > 0; });
+  }
+
+  function levenshtein(a, b) {
+    if (a === b) return 0;
+    var al = a.length, bl = b.length;
+    if (al === 0) return bl;
+    if (bl === 0) return al;
+    var prev = new Array(bl + 1);
+    var curr = new Array(bl + 1);
+    for (var j = 0; j <= bl; j++) prev[j] = j;
+    for (var i = 1; i <= al; i++) {
+      curr[0] = i;
+      for (var k = 1; k <= bl; k++) {
+        var cost = a.charAt(i - 1) === b.charAt(k - 1) ? 0 : 1;
+        curr[k] = Math.min(
+          prev[k] + 1,
+          curr[k - 1] + 1,
+          prev[k - 1] + cost
+        );
+      }
+      var tmp = prev; prev = curr; curr = tmp;
+    }
+    return prev[bl];
+  }
+
+  function fuzzyContains(haystack, needle) {
+    if (!needle) return false;
+    if (haystack.indexOf(needle) !== -1) return true;
+    var nLen = needle.length;
+    if (nLen < 3) return false;
+    var maxDist = nLen <= 6 ? 1 : (nLen <= 10 ? 2 : 3);
+    var hLen = haystack.length;
+    if (hLen < nLen - maxDist) return false;
+    for (var start = 0; start <= hLen - Math.max(1, nLen - maxDist); start++) {
+      for (var winLen = Math.max(1, nLen - maxDist); winLen <= nLen + maxDist && start + winLen <= hLen; winLen++) {
+        var window = haystack.substr(start, winLen);
+        if (levenshtein(window, needle) <= maxDist) return true;
+      }
+    }
+    return false;
+  }
+
+  // Precise token match: very short query tokens (1 char) require an exact
+  // match rather than "contained in", since a 1-char substring match would
+  // match almost every word and drown out relevant results.
+  function tokenMatches(targetToken, queryToken) {
+    if (queryToken.length <= 1) return targetToken === queryToken;
+    return targetToken.indexOf(queryToken) !== -1;
+  }
+
+  function tokensMatchAnyOrder(targetTokens, queryTokens) {
+    if (queryTokens.length === 0) return true;
+    if (targetTokens.length === 0) return false;
+    return queryTokens.every(function(qTok) {
+      return targetTokens.some(function(tTok) {
+        return tokenMatches(tTok, qTok);
+      });
+    });
+  }
+
+  function tokensMatchInOrder(targetTokens, queryTokens) {
+    if (queryTokens.length === 0) return true;
+    if (targetTokens.length === 0) return false;
+    var searchFrom = 0;
+    for (var i = 0; i < queryTokens.length; i++) {
+      var qTok = queryTokens[i];
+      var foundAt = -1;
+      for (var j = searchFrom; j < targetTokens.length; j++) {
+        if (tokenMatches(targetTokens[j], qTok)) { foundAt = j; break; }
+      }
+      if (foundAt === -1) return false;
+      searchFrom = foundAt + 1;
+    }
+    return true;
+  }
+
+  function tokensMatchInOrderFuzzy(targetTokens, queryTokens) {
+    if (queryTokens.length === 0) return true;
+    if (targetTokens.length === 0) return false;
+    var searchFrom = 0;
+    for (var i = 0; i < queryTokens.length; i++) {
+      var qTok = queryTokens[i];
+      // Skip fuzzy typo-tolerance for very short tokens — a 1-2 char token
+      // is too ambiguous to fuzzy-match without producing noisy results.
+      var allowFuzzy = qTok.length >= 3;
+      var maxDist = qTok.length <= 6 ? 1 : (qTok.length <= 10 ? 2 : 3);
+      var foundAt = -1;
+      for (var j = searchFrom; j < targetTokens.length; j++) {
+        var tTok = targetTokens[j];
+        if (tokenMatches(tTok, qTok) || (allowFuzzy && levenshtein(tTok, qTok) <= maxDist)) { foundAt = j; break; }
+      }
+      if (foundAt === -1) return false;
+      searchFrom = foundAt + 1;
+    }
+    return true;
+  }
+
+  var allRows = [], headers = [], filteredRows = [];
+  var currentPage = 1, pageSize = 9, dataLoaded = false;
+  var activeTypeChip = "";
+
+  var strictOrder = false;
+  var lastSearchTerm = "";
+  var usedFuzzyMatch = false;
+  var suggestions = [];
+  var searchDebounceTimer = null;
+
+
+  function adjustPageSize() {
+    // Slightly smaller page size on narrow screens for a snappier feel
+    pageSize = window.innerWidth <= 480 ? 6 : 9;
+  }
+  adjustPageSize();
+  window.addEventListener("resize", function() {
+    var prevSize = pageSize;
+    adjustPageSize();
+    if (prevSize !== pageSize && dataLoaded) {
+      currentPage = 1;
+      render();
+    }
+  });
+
+  var searchInput = document.getElementById("csv-search");
+  var clearBtn = document.getElementById("csv-clear-btn");
+  var searchBtn = document.getElementById("csv-search-btn");
+  var statusDiv = document.getElementById("csv-status");
+  var cardsDiv = document.getElementById("csv-cards");
+  var paginationDiv = document.getElementById("csv-pagination");
+  var chipButtons = document.querySelectorAll(".csv-chip");
+  var resetBtn = document.getElementById("csv-reset-btn");
+
+  showPlaceholder("");
+  loadData();
+
+  function buildRows(csvText) {
+    var rows = parseCSV(csvText);
+    if (!rows.length || !rows[0] || !rows[0].length) throw new Error("CSV is empty or invalid");
+    headers = rows[0].map(function(h){ return String(h || "").trim(); });
+    [COL_TYPE, COL_NAME].forEach(function(requiredHeader){
+      if (headers.indexOf(requiredHeader) === -1) throw new Error("Missing required column: " + requiredHeader);
+    });
+    allRows = rows.slice(1).map(function(r) {
+      var obj = {};
+      headers.forEach(function(h, i) { obj[h] = r[i] || ""; });
+      obj.__norm = {};
+      obj.__tokens = {};
+      headers.forEach(function(h) {
+        obj.__norm[h] = normalizeArabic(obj[h]);
+        obj.__tokens[h] = tokenize(obj[h]);
+      });
+      return obj;
+    });
+  }
+
+  function readCache() {
+    try {
+      var raw = sessionStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || !parsed.csvText || !parsed.timestamp) return null;
+      if (Date.now() - parsed.timestamp > CACHE_TTL_MS) return null;
+      return parsed.csvText;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeCache(csvText) {
+    try {
+      sessionStorage.setItem(CACHE_KEY, JSON.stringify({ csvText: csvText, timestamp: Date.now() }));
+    } catch (e) {
+      // storage unavailable or full — silently skip caching, network fetch
+      // will simply run again next time
+    }
+  }
+
+  function loadData(forceRefresh) {
+    var cachedCsv = forceRefresh ? null : readCache();
+    if (cachedCsv) {
+      try {
+        buildRows(cachedCsv);
+        dataLoaded = true;
+        showPlaceholder("");
+        return;
+      } catch (e) {
+        // fall through to network fetch if cached data is somehow malformed
+      }
+    }
+    showSkeleton();
+    fetch(csvUrl)
+      .then(function(r) { if (!r.ok) throw new Error("Network error: " + r.status); return r.text(); })
+      .then(function(csvText) {
+        buildRows(csvText);
+        writeCache(csvText);
+        dataLoaded = true;
+        showPlaceholder("");
+      })
+      .catch(function(e) { showError("⚠️ تعذر تحميل البيانات. تحقق من اتصالك بالإنترنت وحاول مرة أخرى."); });
+  }
+
+  function parseCSV(text) {
+    var rows = [];
+    var row = [];
+    var cell = "";
+    var inQuotes = false;
+    text = String(text || "").replace(/^\uFEFF/, "");
+
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      var next = text[i + 1];
+      if (ch === '"') {
+        if (inQuotes && next === '"') { cell += '"'; i++; }
+        else { inQuotes = !inQuotes; }
+      } else if (ch === ',' && !inQuotes) {
+        row.push(cell); cell = "";
+      } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+        if (ch === '\r' && next === '\n') i++;
+        row.push(cell); cell = "";
+        if (row.some(function(v){ return String(v).trim() !== ""; })) rows.push(row);
+        row = [];
+      } else { cell += ch; }
+    }
+    if (cell !== "" || row.length > 0) {
+      row.push(cell);
+      if (row.some(function(v){ return String(v).trim() !== ""; })) rows.push(row);
+    }
+    if (!rows.length) return [];
+    rows[0] = rows[0].map(function(h){ return String(h || "").trim(); });
+    return rows;
+  }
+
+  function computeRelevanceScore(row, searchTerm, queryTokens) {
+    if (!searchTerm) return null;
+    var best = Infinity;
+    var fieldWeight = { };
+    fieldWeight[COL_NAME] = 0;
+    fieldWeight[COL_ADDRESS] = 20;
+    fieldWeight[COL_GOVERNORATE] = 25;
+    fieldWeight[COL_SPECIALTY] = 10;
+    headers.forEach(function(h) {
+      if (HIDDEN_COLUMNS.indexOf(h) !== -1) return;
+      var weight = fieldWeight.hasOwnProperty(h) ? fieldWeight[h] : 30;
+      var norm = row.__norm[h] || "";
+      var idx = norm.indexOf(searchTerm);
+      if (idx !== -1) {
+        // Whole/substring match: score by field weight + position bonus
+        var score = weight + Math.min(idx, 10) * 0.5;
+        if (idx === 0) score -= 2; // starts-with bonus
+        if (norm === searchTerm) score -= 3; // exact match bonus
+        if (score < best) best = score;
+      } else if (queryTokens.length > 0) {
+        var tTokens = row.__tokens[h] || [];
+        var matchedCount = 0, hasPrefixMatch = false;
+        queryTokens.forEach(function(qTok) {
+          var matchedHere = tTokens.some(function(tTok) {
+            if (!tokenMatches(tTok, qTok)) return false;
+            if (tTok.indexOf(qTok) === 0) hasPrefixMatch = true;
+            return true;
+          });
+          if (matchedHere) matchedCount++;
+        });
+        if (matchedCount > 0) {
+          var partial = weight + 15 + (queryTokens.length - matchedCount) * 4;
+          if (hasPrefixMatch) partial -= 2;
+          if (partial < best) best = partial;
+        }
+      }
+    });
+    return best === Infinity ? 50 : best;
+  }
+
+  function runSearch() {
+    if (!dataLoaded) return;
+    var rawSearch = searchInput.value.trim();
+    lastSearchTerm = rawSearch;
+    var searchTerm = normalizeArabic(rawSearch);
+    var queryTokens = tokenize(rawSearch);
+    usedFuzzyMatch = false;
+    suggestions = [];
+
+    filteredRows = allRows.filter(function(row) {
+      var matchesSearch = true;
+      if (searchTerm) {
+        var wholeMatch = headers.some(function(h) {
+          if (HIDDEN_COLUMNS.indexOf(h) !== -1) return false;
+          return (row.__norm[h] || "").indexOf(searchTerm) !== -1;
+        });
+
+        if (wholeMatch) {
+          matchesSearch = true;
+        } else if (queryTokens.length > 0) {
+          matchesSearch = headers.some(function(h) {
+            if (HIDDEN_COLUMNS.indexOf(h) !== -1) return false;
+            var tokens = row.__tokens[h] || [];
+            return strictOrder
+              ? tokensMatchInOrder(tokens, queryTokens)
+              : tokensMatchAnyOrder(tokens, queryTokens);
+          });
+        } else {
+          matchesSearch = false;
+        }
+
+        if (!matchesSearch && searchTerm.length >= 3) {
+          var fuzzy = headers.some(function(h) {
+            if (HIDDEN_COLUMNS.indexOf(h) !== -1) return false;
+            return fuzzyContains(row.__norm[h] || "", searchTerm);
+          });
+          if (fuzzy) {
+            matchesSearch = true;
+            usedFuzzyMatch = true;
+          }
+        }
+      }
+
+      var matchesType = matchesActiveType(row[COL_TYPE]);
+      return matchesSearch && matchesType;
+    });
+
+    if (filteredRows.length === 0 && searchTerm && searchTerm.length >= 2) {
+      var scored = allRows.map(function(row) {
+        return {
+          value: row[COL_NAME] || "",
+          dist: levenshtein(row.__norm[COL_NAME] || "", searchTerm)
+        };
+      }).filter(function(item) {
+        return item.value && item.dist !== Infinity;
+      });
+      scored.sort(function(a, b) { return a.dist - b.dist; });
+
+      var seen = {};
+      suggestions = [];
+      for (var i = 0; i < scored.length && suggestions.length < 4; i++) {
+        if (scored[i].dist <= Math.max(2, Math.ceil(searchTerm.length * 0.45))) {
+          if (!seen[scored[i].value]) {
+            seen[scored[i].value] = true;
+            suggestions.push(scored[i].value);
+          }
+        }
+      }
+    }
+
+    if (searchTerm) {
+      filteredRows.forEach(function(row) {
+        row.__relevance = computeRelevanceScore(row, searchTerm, queryTokens);
+      });
+    } else {
+      filteredRows.forEach(function(row) { row.__relevance = null; });
+    }
+
+    sortRows();
+    currentPage = 1;
+    render();
+  }
+
+  function sortRows() {
+    var hasRelevance = filteredRows.length > 0 && filteredRows[0].__relevance !== null && filteredRows[0].hasOwnProperty("__relevance") && filteredRows.some(function(r) { return r.__relevance !== null && r.__relevance !== undefined; });
+    if (hasRelevance) {
+      filteredRows.sort(function(a, b) {
+        var ra = (a.__relevance === null || a.__relevance === undefined) ? 999 : a.__relevance;
+        var rb = (b.__relevance === null || b.__relevance === undefined) ? 999 : b.__relevance;
+        if (ra !== rb) return ra - rb;
+        return classify(a[COL_TYPE]) - classify(b[COL_TYPE]);
+      });
+    } else {
+      filteredRows.sort(function(a, b) { return classify(a[COL_TYPE]) - classify(b[COL_TYPE]); });
+    }
+  }
+
+  function render() {
+    statusDiv.textContent = filteredRows.length + " نتيجة بحث";
+    renderCards();
+    renderPagination();
+  }
+
+  function renderCards() {
+    cardsDiv.innerHTML = "";
+    if (filteredRows.length === 0) {
+      var html = '<div class="csv-no-results">لا توجد نتائج مطابقة 🔎<br><small style="font-size:14px;font-weight:400;">جرب اسمًا أقصر أو ابحث بالمحافظة فقط</small>';
+      if (suggestions.length > 0) {
+        html += '<div class="csv-suggestions"><span class="csv-suggestions-label">هل تقصد:</span>';
+        suggestions.forEach(function(s) {
+          html += '<button type="button" class="csv-suggestion-btn" data-suggestion="' + escapeHtml(s) + '">' + escapeHtml(s) + '</button>';
+        });
+        html += '</div>';
+      }
+      html += '</div>';
+      cardsDiv.innerHTML = html;
+      var suggestionBtns = cardsDiv.querySelectorAll(".csv-suggestion-btn");
+      suggestionBtns.forEach(function(btn) {
+        btn.addEventListener("click", function() {
+          searchInput.value = btn.getAttribute("data-suggestion");
+          clearBtn.classList.add("visible");
+          runSearch();
+        });
+      });
+      return;
+    }
+    var start = (currentPage - 1) * pageSize;
+    var pageRows = filteredRows.slice(start, start + pageSize);
+    var showRanks = lastSearchTerm.trim() !== "";
+    pageRows.forEach(function(row, idxInPage) {
+      var overallRank = start + idxInPage + 1;
+      var card = document.createElement("div");
+      card.className = "csv-card";
+
+      if (showRanks) {
+        var rankBadge = document.createElement("div");
+        rankBadge.className = "csv-rank-badge" +
+          (overallRank === 1 ? " top1" : overallRank === 2 ? " top2" : overallRank === 3 ? " top3" : "");
+        rankBadge.textContent = "#" + overallRank;
+        card.appendChild(rankBadge);
+      }
+
+      var badge = document.createElement("div");
+      badge.className = "csv-type-badge " + typeBadgeClass(row[COL_TYPE]);
+      badge.textContent = row[COL_TYPE] || "";
+      card.appendChild(badge);
+
+      var name = document.createElement("div");
+      name.className = "csv-card-name";
+      name.innerHTML = '<span class="csv-card-name-icon">🏥</span><span class="csv-card-name-text">' + escapeHtml(row[COL_NAME]) + '</span>';
+      card.appendChild(name);
+
+      // Specialties render as their own block right under the name, each
+      // entry broken out into a pill with a specialty icon, a colour-coded
+      // degree tag, and a registration-date tag — instead of one long
+      // unbroken line of raw text.
+      var specialtyVal = row[COL_SPECIALTY];
+      if (specialtyVal && specialtyVal.trim()) {
+        var specialtyBlock = document.createElement("div");
+        specialtyBlock.className = "csv-card-specialty-block";
+        var entries = parseSpecialtyEntries(specialtyVal);
+
+        var innerHtml = '<span class="csv-card-label">' + fieldIcons[COL_SPECIALTY] + ' التخصص</span>';
+
+        if (entries.length > 0 && entries.some(function(e) { return !e.raw; })) {
+          var VISIBLE_LIMIT = 3;
+          // Remember whether this row's specialty list was expanded on a
+          // previous render (row objects persist across re-renders within
+          // a session, so a property on the row itself survives paging,
+          // filtering, and resizes).
+          var isExpanded = row.__specialtyExpanded === true;
+          innerHtml += '<div class="csv-specialty-list">';
+          entries.forEach(function(entry, idx) {
+            var hiddenClass = (idx >= VISIBLE_LIMIT && !isExpanded) ? " csv-specialty-hidden" : "";
+            if (entry.raw) {
+              innerHtml += '<div class="csv-specialty-pill csv-specialty-pill-wide' + hiddenClass + '"><span class="csv-specialty-fallback">' + escapeHtml(entry.name) + '</span></div>';
+              return;
+            }
+            var icon = specialtyIcon(entry.name);
+            var degClass = degreeTagClass(entry.degree);
+            var degIcon = degreeIcon(entry.degree);
+            innerHtml += '<div class="csv-specialty-pill' + hiddenClass + '">' +
+              '<span class="csv-specialty-name-wrap"><span class="csv-specialty-icon">' + icon + '</span><span class="csv-specialty-name">' + escapeHtml(entry.name) + '</span></span>' +
+              '<span class="csv-specialty-meta">' +
+              (entry.degree ? '<span class="csv-degree-tag ' + degClass + '">' + degIcon + ' ' + escapeHtml(entry.degree) + '</span>' : '') +
+              (entry.date ? '<span class="csv-date-tag">📅 ' + escapeHtml(entry.date) + '</span>' : '') +
+              '</span></div>';
+          });
+          innerHtml += '</div>';
+          if (entries.length > VISIBLE_LIMIT) {
+            innerHtml += '<button type="button" class="csv-specialty-toggle" data-expanded="' + (isExpanded ? "true" : "false") + '">' +
+              (isExpanded ? '👆 عرض أقل' : '👇 عرض ' + (entries.length - VISIBLE_LIMIT) + ' أطباء إضافيين') +
+              '</button>';
+          }
+        } else {
+          innerHtml += '<span class="csv-specialty-fallback">' + escapeHtml(specialtyVal) + '</span>';
+        }
+
+        innerHtml += '<div class="csv-specialty-note">⚠️ قد لا تكون معلومات التخصص دقيقة أو محدثة.</div>';
+        specialtyBlock.innerHTML = innerHtml;
+        card.appendChild(specialtyBlock);
+
+        var toggleBtn = specialtyBlock.querySelector(".csv-specialty-toggle");
+        if (toggleBtn) {
+          toggleBtn.addEventListener("click", function() {
+            var expanded = toggleBtn.getAttribute("data-expanded") === "true";
+            var hiddenPills = specialtyBlock.querySelectorAll(".csv-specialty-hidden");
+            hiddenPills.forEach(function(pill) { pill.classList.toggle("csv-specialty-hidden", expanded); });
+            var nowExpanded = !expanded;
+            toggleBtn.setAttribute("data-expanded", nowExpanded ? "true" : "false");
+            toggleBtn.textContent = nowExpanded
+              ? "👆 عرض أقل"
+              : "👇 عرض " + hiddenPills.length + " أطباء إضافيين";
+            // Remember the choice on the row itself so paging away and
+            // back (or a re-render from search/filter/resize) keeps this
+            // card in the state the user left it in.
+            row.__specialtyExpanded = nowExpanded;
+          });
+        }
+      } else {
+        // No specialty data at all for this facility — a small icon
+        // invites visitors to help fill the gap via the pre-filled
+        // Google Form, without taking up a full text-block's worth of
+        // space on the card.
+        var suggestIcon = document.createElement("a");
+        suggestIcon.className = "csv-suggest-icon";
+        suggestIcon.href = specialtyFormUrl(row[COL_NAME], row[COL_ADDRESS]);
+        suggestIcon.target = "_blank";
+        suggestIcon.rel = "noopener noreferrer";
+        suggestIcon.title = "هل تعرف تخصص الطبيب هنا؟ أخبرنا";
+        suggestIcon.setAttribute("aria-label", "اقتراح تخصص الطبيب");
+        suggestIcon.innerHTML = "🩺";
+        card.appendChild(suggestIcon);
+      }
+
+      var body = document.createElement("div");
+      body.className = "csv-card-body";
+      headers.forEach(function(h) {
+        if (h === COL_TYPE || h === COL_NAME || h === COL_SPECIALTY) return;
+        if (HIDDEN_COLUMNS.indexOf(h) !== -1) return;
+        // Optional columns (e.g. القرية / المركز) only render
+        // when the row actually has a non-empty value for them.
+        var rawVal = row[h];
+        if (OPTIONAL_COLUMNS.indexOf(h) !== -1 && (!rawVal || !rawVal.trim())) return;
+        var icon = fieldIcons[h] || defaultIcon;
+        var field = document.createElement("div");
+        field.className = "csv-card-field" + (h === COL_ADDRESS ? " csv-field-wide" : "");
+        field.innerHTML =
+          '<span class="csv-field-icon">' + icon + '</span>' +
+          '<span class="csv-field-text"><span class="csv-card-label">' + escapeHtml(h) + '</span><span class="csv-card-value">' + escapeHtml(row[h]) + '</span></span>';
+        body.appendChild(field);
+      });
+      card.appendChild(body);
+
+      var address = row[COL_ADDRESS];
+      var governorate = COL_GOVERNORATE ? row[COL_GOVERNORATE] : "";
+      var name_ = row[COL_NAME];
+      if (address) {
+        var actions = document.createElement("div");
+        actions.className = "csv-card-actions";
+
+        var queryParts = [name_, address, governorate].filter(function(v){ return v && v.trim(); });
+        var mapQuery = queryParts.join(" - ");
+        var mapLink = document.createElement("a");
+        mapLink.className = "csv-map-btn";
+        mapLink.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(mapQuery);
+        mapLink.target = "_blank";
+        mapLink.rel = "noopener noreferrer";
+        mapLink.innerHTML = "🗺️ عرض الاتجاهات";
+        actions.appendChild(mapLink);
+
+        var searchLink = document.createElement("a");
+        searchLink.className = "csv-map-btn csv-map-btn-secondary";
+        searchLink.href = "https://www.google.com/search?q=" + encodeURIComponent(mapQuery);
+        searchLink.target = "_blank";
+        searchLink.rel = "noopener noreferrer";
+        searchLink.innerHTML = "🔎 بحث Google";
+        actions.appendChild(searchLink);
+
+        card.appendChild(actions);
+
+        var copyWrap = document.createElement("div");
+        copyWrap.className = "csv-copy-wrap";
+        var copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "csv-copy-btn";
+        copyBtn.innerHTML = "📋 نسخ العنوان";
+        copyBtn.addEventListener("click", function() {
+          var textToCopy = address;
+          var doneText = "✅ تم النسخ";
+          var resetText = copyBtn.innerHTML;
+          function markCopied() {
+            copyBtn.innerHTML = doneText;
+            setTimeout(function() { copyBtn.innerHTML = resetText; }, 1500);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(textToCopy).then(markCopied).catch(function() {
+              fallbackCopy(textToCopy, markCopied);
+            });
+          } else {
+            fallbackCopy(textToCopy, markCopied);
+          }
+        });
+        copyWrap.appendChild(copyBtn);
+        card.appendChild(copyWrap);
+      }
+
+      cardsDiv.appendChild(card);
+    });
+  }
+
+  function scrollToTop() {
+    var appEl = document.getElementById("csv-app");
+    if (appEl && appEl.scrollIntoView) {
+      appEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function renderPagination() {
+    paginationDiv.innerHTML = "";
+    var totalPages = Math.ceil(filteredRows.length / pageSize);
+    if (totalPages <= 1) return;
+
+    var isNarrow = window.innerWidth <= 480;
+    var maxButtons = isNarrow ? 3 : 5;
+
+    var prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.textContent = isNarrow ? "‹" : "السابق";
+    prevBtn.disabled = currentPage === 1;
+    prevBtn.addEventListener("click", function() { currentPage--; render(); scrollToTop(); });
+    paginationDiv.appendChild(prevBtn);
+
+    var startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
+    var endPage = Math.min(totalPages, startPage + maxButtons - 1);
+    startPage = Math.max(1, endPage - maxButtons + 1);
+
+    for (var p = startPage; p <= endPage; p++) {
+      (function(pageNum) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = String(pageNum);
+        if (pageNum === currentPage) btn.className = "active";
+        btn.addEventListener("click", function() { currentPage = pageNum; render(); scrollToTop(); });
+        paginationDiv.appendChild(btn);
+      })(p);
+    }
+
+    var nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.textContent = isNarrow ? "›" : "التالي";
+    nextBtn.disabled = currentPage === totalPages;
+    nextBtn.addEventListener("click", function() { currentPage++; render(); scrollToTop(); });
+    paginationDiv.appendChild(nextBtn);
+  }
+
+  function showPlaceholder(message) {
+    statusDiv.textContent = "";
+    cardsDiv.innerHTML = message ? '<div class="csv-placeholder">' + escapeHtml(message) + '</div>' : "";
+    paginationDiv.innerHTML = "";
+  }
+
+  function showSkeleton() {
+    statusDiv.textContent = "";
+    var html = "";
+    for (var i = 0; i < 3; i++) {
+      html += '<div class="csv-skeleton">' +
+        '<div class="csv-skeleton-line short"></div>' +
+        '<div class="csv-skeleton-line"></div>' +
+        '<div class="csv-skeleton-line"></div>' +
+        '<div class="csv-skeleton-line" style="width:70%;"></div>' +
+        '</div>';
+    }
+    cardsDiv.innerHTML = '<div style="display:contents">' + html + '</div>';
+    paginationDiv.innerHTML = "";
+  }
+
+  function showError(message) {
+    statusDiv.textContent = "";
+    cardsDiv.innerHTML = '<div class="csv-error-box">' + escapeHtml(message) +
+      '<br><button type="button" class="csv-retry-btn" id="csv-retry-btn">إعادة المحاولة</button></div>';
+    paginationDiv.innerHTML = "";
+    document.getElementById("csv-retry-btn").addEventListener("click", function() { loadData(true); });
+  }
+
+  function fallbackCopy(text, onDone) {
+    var textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(textarea);
+    if (onDone) onDone();
+  }
+
+  function escapeHtml(text) {
+    var div = document.createElement("div");
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  searchInput.addEventListener("input", function() {
+    clearBtn.classList.toggle("visible", searchInput.value.trim() !== "");
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(function() { runSearch(); }, 350);
+  });
+
+  searchInput.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+      runSearch();
+    }
+  });
+
+  searchBtn.addEventListener("click", runSearch);
+
+  function clearSearch() {
+    searchInput.value = ""; clearBtn.classList.remove("visible");
+    cardsDiv.innerHTML = ""; paginationDiv.innerHTML = ""; showPlaceholder("");
+    searchInput.focus();
+  }
+
+  clearBtn.addEventListener("click", clearSearch);
+  clearBtn.addEventListener("keydown", function(e) {
+    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
+      e.preventDefault();
+      clearSearch();
+    }
+  });
+
+  chipButtons.forEach(function(chip) {
+    chip.addEventListener("click", function() {
+      var type = chip.getAttribute("data-type");
+      if (activeTypeChip === type) {
+        activeTypeChip = "";
+        chip.classList.remove("active");
+        chip.setAttribute("aria-pressed", "false");
+      } else {
+        chipButtons.forEach(function(c) {
+          c.classList.remove("active");
+          c.setAttribute("aria-pressed", "false");
+        });
+        activeTypeChip = type;
+        chip.classList.add("active");
+        chip.setAttribute("aria-pressed", "true");
+      }
+      runSearch();
+    });
+  });
+
+  // Voice search
+  var voiceSearchBtn = document.getElementById("csv-voice-btn");
+  var recognition = null;
+  var isListening = false;
+  var micIcon = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 18v3M8 21h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  var stopIcon = '<svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>';
+  function setListeningState(listening) {
+    isListening = !!listening;
+    voiceSearchBtn.classList.toggle("listening", isListening);
+    voiceSearchBtn.setAttribute("aria-pressed", isListening ? "true" : "false");
+    voiceSearchBtn.setAttribute("aria-label", isListening ? "إيقاف البحث الصوتي" : "بحث صوتي");
+    voiceSearchBtn.title = isListening ? "إيقاف البحث الصوتي" : "بحث صوتي";
+    voiceSearchBtn.innerHTML = isListening ? stopIcon : micIcon;
+  }
+  voiceSearchBtn.addEventListener("click", function() {
+    var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) { alert("البحث الصوتي غير مدعوم في هذا المتصفح. جرّب Google Chrome أو Microsoft Edge."); return; }
+    if (isListening && recognition) { try { recognition.stop(); } catch(e) {} return; }
+    recognition = new SpeechRecognition();
+    recognition.lang = "ar-EG";
+    recognition.interimResults = false;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = function(){ setListeningState(true); };
+    recognition.onresult = function(event){
+      var transcript = event.results && event.results[0] && event.results[0][0] ? (event.results[0][0].transcript || "").trim() : "";
+      if (transcript) { searchInput.value = transcript; clearBtn.classList.add("visible"); if (searchDebounceTimer) clearTimeout(searchDebounceTimer); runSearch(); }
+    };
+    recognition.onerror = function(event){
+      if (event && event.error === "not-allowed") alert("يرجى السماح للمتصفح باستخدام الميكروفون ثم المحاولة مرة أخرى.");
+      setListeningState(false);
+    };
+    recognition.onend = function(){ setListeningState(false); recognition = null; };
+    try { recognition.start(); } catch(e) { setListeningState(false); recognition = null; }
+  });
+
+  // Requested feature: one-click reset.
+  if (resetBtn) resetBtn.addEventListener("click", function() {
+    searchInput.value = "";
+    clearBtn.classList.remove("visible");
+    activeTypeChip = "";
+    chipButtons.forEach(function(c) {
+      c.classList.remove("active");
+      c.setAttribute("aria-pressed", "false");
+    });
+    strictOrder = false;
+    filteredRows = [];
+    lastSearchTerm = "";
+    suggestions = [];
+    usedFuzzyMatch = false;
+    cardsDiv.innerHTML = "";
+    paginationDiv.innerHTML = "";
+    showPlaceholder("");
+    searchInput.focus();
+  });
+
+})();
+</script>
+</body>
+</html>
